@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maze Strike</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#182420">
+<meta name="claude:search" content="Game FPS sederhana bergaya 3D klasik. Pemain berjalan di labirin dan menembak musuh bulat merah, gelombang demi gelombang. Bisa dimainkan dengan sentuhan atau keyboard.">
+<style>
+:root{color-scheme:light dark;--bg:#e7e9df;--fg:#182420;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141c19;--fg:#e7e9df}}
+:root[data-theme="dark"]{--bg:#141c19;--fg:#e7e9df}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none}
+#hud{display:flex;justify-content:space-between;padding:8px 12px;font-weight:700}
+canvas{flex:1;min-height:0;width:100%;touch-action:none;image-rendering:pixelated}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px}
+button{font:700 18px system-ui;padding:14px 0;border:2px solid var(--fg);border-radius:8px;background:transparent;color:var(--fg);touch-action:none}
+button:active{background:var(--fg);color:var(--bg)}
+#fire{background:#c4362b;color:#fff;border-color:#c4362b}
+</style>
+</head>
+<body>
+<div id="hud"><span id="hp"></span><span id="wave"></span><span id="score"></span></div>
+<canvas id="c" width="320" height="300"></canvas>
+<div id="pad">
+<button data-k="l">⟲ Kiri</button><button data-k="f">▲ Maju</button><button data-k="r">Kanan ⟳</button>
+<button data-k="sl">◀ Geser</button><button data-k="b">▼ Mundur</button><button data-k="sr">Geser ▶</button>
+<button id="fire" data-k="x" style="grid-column:1/4">Tembak</button>
+</div>
+<script>
+const MAPS=[["############","#..........#","#.##...##..#","#.#.....#..#","#....##....#","#....##....#","#.#.....#..#","#.##...##..#","#..........#","############"],["############","#..........#","#.####.###.#","#......#...#","###.##.#.#.#","#....#...#.#","#.##.###.#.#","#.#........#","#...##.##..#","############"],["############","#..........#","#.#.#..#.#.#","#..........#","#.#.#..#.#.#","#..........#","#.#.#..#.#.#","#..........#","#.#.#..#.#.#","############"]];let M=MAPS[0];
+const c=document.getElementById('c'),g=c.getContext('2d'),W=320,H=300,F=1.1,K={};
+const wall=(x,y)=>M[y|0]?.[x|0]!=='.';
+let best=0;try{best=+localStorage.getItem('best')||0}catch(e){}
+let ac;function beep(f,d){try{ac=ac||new AudioContext();ac.resume();const o=ac.createOscillator(),v=ac.createGain();o.type='square';o.frequency.value=f;v.gain.setValueAtTime(.08,ac.currentTime);v.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(v).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+let p,E,wave,score,hp,cool=0,flash=0,hurt=0,state='start',zb=[];
+function reset(){p={x:1.5,y:1.5,a:.6};wave=0;score=0;hp=100;next()}
+function next(){wave++;M=MAPS[(wave-1)%3];p.x=1.5;p.y=1.5;E=[];while(E.length<2+wave){const x=1.5+Math.random()*10|0,y=1.5+Math.random()*8|0;if(!wall(x,y)&&Math.hypot(x+.5-p.x,y+.5-p.y)>4)E.push({x:x+.5,y:y+.5,h:2,fast:wave>1&&E.length%3===0})}}
+function move(o,dx,dy){if(!wall(o.x+dx+Math.sign(dx)*.2,o.y))o.x+=dx;if(!wall(o.x,o.y+dy+Math.sign(dy)*.2))o.y+=dy}
+function sees(e){const d=Math.hypot(e.x-p.x,e.y-p.y);for(let t=0;t<d;t+=.1)if(wall(p.x+(e.x-p.x)*t/d,p.y+(e.y-p.y)*t/d))return false;return true}
+function rel(e){let a=Math.atan2(e.y-p.y,e.x-p.x)-p.a;return Math.atan2(Math.sin(a),Math.cos(a))}
+function shoot(){if(cool>0)return;cool=.35;flash=.08;beep(140,.1);
+let best,bd=99;for(const e of E){const d=Math.hypot(e.x-p.x,e.y-p.y);if(Math.abs(rel(e))<Math.atan(.35/d)+.03&&d<bd&&sees(e)){best=e;bd=d}}
+if(best&&--best.h<=0){E.splice(E.indexOf(best),1);score+=100;beep(520,.15);if(!E.length){hp=Math.min(100,hp+25);next()}}}
+function update(dt){
+const s=2.4*dt,cs=Math.cos(p.a),sn=Math.sin(p.a);
+p.a+=((K.r?1:0)-(K.l?1:0))*2.2*dt;
+const f=(K.f?1:0)-(K.b?1:0),q=(K.sr?1:0)-(K.sl?1:0);
+move(p,(cs*f-sn*q)*s,(sn*f+cs*q)*s);
+cool-=dt;flash-=dt;hurt-=dt;if(K.x)shoot();
+for(const e of E){const d=Math.hypot(p.x-e.x,p.y-e.y),v=Math.min(1.8,(.6+wave*.1)*(e.fast?1.6:1))*dt;
+if(d>.7)move(e,(p.x-e.x)/d*v,(p.y-e.y)/d*v);else{hp-=18*dt;hurt=.1}}
+if(hp<=0){hp=0;state='over';beep(70,.6);if(score>best){best=score;try{localStorage.setItem('best',best)}catch(e){}}for(const k in K)K[k]=false}}
+function draw(){
+g.fillStyle='#0b1530';g.fillRect(0,0,W,H/2);g.fillStyle='#151b24';g.fillRect(0,H/2,W,H/2);g.fillStyle='#dfe8f5';g.beginPath();g.arc(W*.75,40,18,0,7);g.fill();
+for(let i=0;i<W;i+=2){const a=p.a+Math.atan((i/W-.5)*F),cs=Math.cos(a),sn=Math.sin(a);let t=0,x,y;
+do{t+=.02;x=p.x+cs*t;y=p.y+sn*t}while(!wall(x,y));
+const d=t*Math.cos(a-p.a),h=H/d,side=Math.abs(x-Math.round(x))<Math.abs(y-Math.round(y));
+zb[i]=zb[i+1]=d;g.fillStyle=`hsl(220 30% ${Math.max(7,(side?30:22)-d*2)}%)`;g.fillRect(i,(H-h)/2,2,h);g.fillStyle='#21c8ff';g.fillRect(i,(H-h)/2,2,2);g.fillRect(i,(H+h)/2-2,2,2);const u=side?y%1:x%1;if(u<.04||u>.96)g.fillRect(i,(H-h)/2,2,h)}
+for(const e of [...E].sort((a,b)=>Math.hypot(b.x-p.x,b.y-p.y)-Math.hypot(a.x-p.x,a.y-p.y))){
+const a=rel(e);if(Math.abs(a)>1)continue;
+const d=Math.hypot(e.x-p.x,e.y-p.y)*Math.cos(a),sx=(Math.tan(a)/F+.5)*W,u=H/d;
+const part=(x,y,w,h,col)=>{g.fillStyle=col;for(let i=Math.max(0,sx+x*u|0);i<Math.min(W,sx+(x+w)*u);i++)if(zb[i]>d)g.fillRect(i,H/2+y*u,1,h*u)};
+const body=e.fast?'#5a1620':e.h>1?'#05070b':'#6b3a12';
+part(-.12,-.22,.24,.2,body);part(-.22,-.02,.44,.3,body);part(-.19,.28,.13,.22,body);part(.06,.28,.13,.22,body);
+part(-.08,-.15,.05,.04,'#ff2b2b');part(.03,-.15,.05,.04,'#ff2b2b');part(-.2,.1,.36,.06,'#59616e')}
+g.fillStyle='#fff';g.fillRect(W/2-7,H/2-1,14,2);g.fillRect(W/2-1,H/2-7,2,14);
+const poly=(c,q)=>{g.fillStyle=c;g.beginPath();q.forEach(([x,y])=>g.lineTo(x,y));g.fill()};
+poly('#222a35',[[175,238],[205,232],[285,300],[205,300]]);poly('#39424f',[[175,238],[205,232],[245,265],[225,272]]);
+g.strokeStyle='#39424f';g.lineWidth=5;g.strokeRect(195,212,28,24);g.fillStyle='#ff2b2b';g.fillRect(207,222,4,4);
+if(flash>0){g.fillStyle='#ffd84a';g.beginPath();g.arc(176,234,14,0,7);g.fill()}
+if(hurt>0){g.fillStyle='rgba(200,0,0,.3)';g.fillRect(0,0,W,H)}
+if(state!=='play'){g.fillStyle='rgba(0,0,0,.75)';g.fillRect(0,0,W,H);g.fillStyle='#fff';g.textAlign='center';
+g.font='700 26px system-ui';g.fillText(state==='start'?'Maze Strike':state==='pause'?'Jeda':'Kamu kalah',W/2,120);
+g.font='15px system-ui';g.fillText(state==='start'?'Habisi semua musuh':state==='pause'?'Permainan dihentikan sementara':'Skor: '+score+'  Terbaik: '+best,W/2,155);
+g.fillText('Ketuk layar untuk '+(state==='start'?'mulai':state==='pause'?'lanjut':'main lagi'),W/2,190)}
+document.getElementById('hp').textContent='Nyawa '+Math.ceil(hp);
+document.getElementById('wave').textContent='Gelombang '+wave;
+document.getElementById('score').textContent='Skor '+score}
+function start(){if(state==='pause')state='play';else if(state!=='play'){reset();state='play'}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play'){state='pause';for(const k in K)K[k]=false}});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+c.addEventListener('pointerdown',()=>state==='play'?shoot():start());
+for(const b of document.querySelectorAll('button')){const k=b.dataset.k;
+b.addEventListener('pointerdown',e=>{e.preventDefault();start();K[k]=true});
+for(const n of ['pointerup','pointercancel','pointerleave'])b.addEventListener(n,()=>K[k]=false);
+b.addEventListener('contextmenu',e=>e.preventDefault())}
+const keys={KeyW:'f',ArrowUp:'f',KeyS:'b',ArrowDown:'b',ArrowLeft:'l',ArrowRight:'r',KeyA:'sl',KeyD:'sr',Space:'x'};
+addEventListener('keydown',e=>{if(keys[e.code]){e.preventDefault();start();K[keys[e.code]]=true}});
+addEventListener('keyup',e=>{if(keys[e.code])K[keys[e.code]]=false});
+reset();let last=0;
+requestAnimationFrame(function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;if(state==='play')update(dt);draw();requestAnimationFrame(loop)});
+</script>
+</body>
+</html>
