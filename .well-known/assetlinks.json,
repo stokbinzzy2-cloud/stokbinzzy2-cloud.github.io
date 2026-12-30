@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.stokbinzzy2_cloud.twa",
+        "sha256_cert_fingerprints": ["E3:A8:B7:96:F0:AE:67:67:EB:29:FB:59:5A:D6:41:3B:FA:20:07:4B:9B:C4:6F:0D:AC:98:1A:33:9D:49:B0:2F"]
+      }
+    }]
