@@ -117,7 +117,7 @@ function reset(){p={};score=0;next()}
 const rel=e=>{const a=Math.atan2(e.y-p.y,e.x-p.x)-p.a;return Math.atan2(Math.sin(a),Math.cos(a))};
 function sees(e){const d=Math.hypot(e.x-p.x,e.y-p.y);for(let t=0;t<d;t+=.1)if(wall(p.x+(e.x-p.x)*t/d,p.y+(e.y-p.y)*t/d))return false;return true}
 function reload(){if(reloading<=0&&ammo<cap()&&state==='play'){reloading=rtime();tone(900,500,.08,.2,'square');setTimeout(()=>tone(500,1100,.1,.2,'square'),rtime()*700)}}
-const aimY=(e,d)=>{const u=W/2/Math.tan(F/2)/d;return pit>=-u/2-H*.12&&pit<=u*(e.ty||TY[e.t])[2]-u/2+H*.12};
+const aimY=(e,d)=>{const u=Math.min(W/2/Math.tan(F/2),H*.95)/d;return pit>=-u/2-H*.12&&pit<=u*(e.ty||TY[e.t])[2]-u/2+H*.12};
 function shoot(){if(cool>0||reloading>0)return;if(!ammo)return reload();const G=GUN[S.w];ammo--;cool=G[2]*2;flash=.05;bang();if(S.w>1)tone(110,30,.35,.5,'sawtooth');
 let b,bd=99;for(const e of E){const d=Math.hypot(e.x-p.x,e.y-p.y);if(d<bd&&aimY(e,d)&&Math.abs(rel(e))<Math.atan(.3/d)+.04*G[5]&&sees(e)){b=e;bd=d}}
 if(!b)return;hit=.12;const n=G[1]*(1+.25*S.d[S.w])*(buff.dmg>0?2:1);
@@ -134,7 +134,7 @@ const l=Math.hypot(tx-e.x,ty-e.y)||1;move(e,(tx-e.x)/l*v,(ty-e.y)/l*v)}else if(b
 if(hp<=0){hp=0;state='over';stop();tone(110,30,1,.4,'sawtooth');save();if(score>best){best=score;try{localStorage.setItem('best',best)}catch(e){}}}}
 function text(s,x,y,n,col='#fff',al='center'){g.font=`800 ${n*H/400}px system-ui`;g.textAlign=al;g.fillStyle=col;g.fillText(s,x,y)}
 function draw(){
-const hz=H/2+pit,P=W/2/Math.tan(F/2),bob=Math.sin(T*9)*Math.hypot(mx,my);
+const hz=H/2+pit,P=Math.min(W/2/Math.tan(F/2),H*.95),bob=Math.sin(T*9)*Math.hypot(mx,my);
 let l=g.createLinearGradient(0,0,0,H);l.addColorStop(0,'#030617');l.addColorStop(hz/H,'#203a6b');l.addColorStop(hz/H,arena?'#12301a':'#0a0d14');l.addColorStop(1,arena?'#4f9a3a':'#3a4150');g.fillStyle=l;g.fillRect(0,0,W,H);
 g.fillStyle='#eaf2ff';g.beginPath();g.arc((W*.6-p.a*P)%(W*2)+W/2,H*.16+pit,H*.07,0,7);g.fill();g.shadowBlur=0;
 for(let i=0;i<W;i+=3){const a=p.a+Math.atan((i-W/2)/P),cs=Math.cos(a),sn=Math.sin(a);
